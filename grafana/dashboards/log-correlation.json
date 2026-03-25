@@ -1,0 +1,98 @@
+{
+  "dashboard": {
+    "title": "Logs + Traces Correlation",
+    "uid": "log-correlation",
+    "tags": ["sre", "logs", "traces"],
+    "timezone": "browser",
+    "refresh": "10s",
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "title": "Error Logs — All Services",
+        "type": "logs",
+        "gridPos": { "h": 10, "w": 24, "x": 0, "y": 0 },
+        "datasource": { "type": "loki" },
+        "targets": [
+          {
+            "expr": "{compose_service=~\".+\"} |= \"ERROR\" | json",
+            "legendFormat": ""
+          }
+        ]
+      },
+      {
+        "title": "Log Volume by Service",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 10 },
+        "datasource": { "type": "loki" },
+        "targets": [
+          {
+            "expr": "sum by (compose_service) (rate({compose_service=~\".+\"}[1m]))",
+            "legendFormat": "{{ compose_service }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short" }
+        }
+      },
+      {
+        "title": "Error Log Volume by Service",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 10 },
+        "datasource": { "type": "loki" },
+        "targets": [
+          {
+            "expr": "sum by (compose_service) (rate({compose_service=~\".+\"} |= \"ERROR\" [1m]))",
+            "legendFormat": "{{ compose_service }} errors"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "short",
+            "color": { "mode": "palette-classic" }
+          }
+        }
+      },
+      {
+        "title": "Trace Search — Find slow or errored traces",
+        "description": "Click a trace ID to view the full distributed trace in Tempo. Logs with matching trace IDs will be linked automatically via the Loki-Tempo datasource configuration.",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 18 },
+        "datasource": { "type": "tempo", "uid": "tempo" },
+        "targets": [
+          {
+            "queryType": "nativeSearch",
+            "serviceName": "api-gateway",
+            "minDuration": "500ms",
+            "limit": 20
+          }
+        ]
+      },
+      {
+        "title": "Infrastructure Metrics — Disk & Cert Expiry",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
+        "targets": [
+          {
+            "expr": "infra_disk_usage_percent",
+            "legendFormat": "Disk: {{ mount_point }}"
+          },
+          {
+            "expr": "infra_cert_expiry_days",
+            "legendFormat": "Cert: {{ domain }}"
+          }
+        ]
+      },
+      {
+        "title": "Queue Consumer Lag",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+        "targets": [
+          {
+            "expr": "infra_queue_consumer_lag",
+            "legendFormat": "{{ queue }}"
+          }
+        ]
+      }
+    ]
+  }
+}

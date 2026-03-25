@@ -1,0 +1,81 @@
+{
+  "dashboard": {
+    "title": "Service Dependency Map",
+    "uid": "service-map",
+    "tags": ["sre", "traces"],
+    "timezone": "browser",
+    "refresh": "30s",
+    "time": { "from": "now-15m", "to": "now" },
+    "panels": [
+      {
+        "title": "Service Topology (from Tempo traces)",
+        "description": "Auto-generated service graph from distributed traces. Shows request flow and error rates between services.",
+        "type": "nodeGraph",
+        "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
+        "datasource": { "type": "tempo", "uid": "tempo" },
+        "targets": [
+          {
+            "queryType": "serviceMap"
+          }
+        ]
+      },
+      {
+        "title": "Request Flow — API Gateway to Downstream",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+        "targets": [
+          {
+            "expr": "sum(rate(gateway_requests_total[1m]))",
+            "legendFormat": "Gateway (incoming)"
+          },
+          {
+            "expr": "sum(rate(order_requests_total[1m]))",
+            "legendFormat": "Order Service (downstream)"
+          },
+          {
+            "expr": "sum(rate(payment_requests_total[1m]))",
+            "legendFormat": "Payment Service (downstream)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "reqps" }
+        }
+      },
+      {
+        "title": "Inter-Service Latency",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(gateway_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Gateway P95 (end-to-end)"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(order_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Order P95"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(payment_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Payment P95"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "s" }
+        }
+      },
+      {
+        "title": "Recent Traces",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
+        "datasource": { "type": "tempo", "uid": "tempo" },
+        "targets": [
+          {
+            "queryType": "nativeSearch",
+            "serviceName": "api-gateway",
+            "limit": 20
+          }
+        ]
+      }
+    ]
+  }
+}

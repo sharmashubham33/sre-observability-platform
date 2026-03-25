@@ -1,0 +1,78 @@
+# Recording rules pre-compute expensive SLI queries.
+# Without these, every dashboard panel and alert would run the full query,
+# which doesn't scale when you have hundreds of SLOs.
+
+groups:
+  - name: sli_recording_rules
+    interval: 30s
+    rules:
+      # --- API Gateway SLIs ---
+
+      # Availability SLI: ratio of successful requests (non-5xx)
+      - record: sli:gateway_availability:ratio_rate5m
+        expr: |
+          sum(rate(gateway_requests_total{status!~"5.."}[5m]))
+          /
+          sum(rate(gateway_requests_total[5m]))
+
+      # Latency SLI: ratio of requests faster than 500ms
+      - record: sli:gateway_latency:ratio_rate5m
+        expr: |
+          sum(rate(gateway_request_duration_seconds_bucket{le="0.5"}[5m]))
+          /
+          sum(rate(gateway_request_duration_seconds_count[5m]))
+
+      # --- Order Service SLIs ---
+
+      - record: sli:order_availability:ratio_rate5m
+        expr: |
+          sum(rate(order_requests_total{status!~"5.."}[5m]))
+          /
+          sum(rate(order_requests_total[5m]))
+
+      - record: sli:order_latency:ratio_rate5m
+        expr: |
+          sum(rate(order_request_duration_seconds_bucket{le="0.25"}[5m]))
+          /
+          sum(rate(order_request_duration_seconds_count[5m]))
+
+      # --- Payment Service SLIs ---
+
+      - record: sli:payment_availability:ratio_rate5m
+        expr: |
+          sum(rate(payment_requests_total{status!~"5.."}[5m]))
+          /
+          sum(rate(payment_requests_total[5m]))
+
+      - record: sli:payment_latency:ratio_rate5m
+        expr: |
+          sum(rate(payment_request_duration_seconds_bucket{le="1.0"}[5m]))
+          /
+          sum(rate(payment_request_duration_seconds_count[5m]))
+
+  - name: error_budget_recording
+    interval: 30s
+    rules:
+      # Error budget remaining = 1 - (error_ratio / allowed_error_ratio)
+      # For a 99.9% SLO, allowed_error_ratio = 0.001
+
+      - record: sli:gateway_error_budget_remaining:ratio
+        expr: |
+          1 - (
+            (1 - sli:gateway_availability:ratio_rate5m)
+            / 0.001
+          )
+
+      - record: sli:order_error_budget_remaining:ratio
+        expr: |
+          1 - (
+            (1 - sli:order_availability:ratio_rate5m)
+            / 0.005
+          )
+
+      - record: sli:payment_error_budget_remaining:ratio
+        expr: |
+          1 - (
+            (1 - sli:payment_availability:ratio_rate5m)
+            / 0.005
+          )

@@ -1,0 +1,96 @@
+# Infrastructure alerts for operational health.
+# These are the standard alerts any SRE team would have.
+
+groups:
+  - name: infrastructure_alerts
+    rules:
+      # --- Service Health ---
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: infrastructure
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: "{{ $labels.instance }} has been unreachable for more than 1 minute."
+          runbook_url: "https://runbooks.example.com/service-down"
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (job) (rate(gateway_requests_total{status=~"5.."}[5m]))
+          / sum by (job) (rate(gateway_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "High error rate on {{ $labels.job }}"
+          description: "Error rate is above 5% for the last 5 minutes."
+
+      # --- Latency ---
+
+      - alert: HighP99Latency
+        expr: |
+          histogram_quantile(0.99, sum by (le, job) (rate(gateway_request_duration_seconds_bucket[5m])))
+          > 2.0
+        for: 5m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "High P99 latency on {{ $labels.job }}"
+          description: "P99 latency is above 2 seconds."
+
+      # --- Custom Exporter Alerts ---
+
+      - alert: HighQueueDepth
+        expr: business_queue_depth{queue_name="orders"} > 100
+        for: 10m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "Order queue depth is high"
+          description: "Order queue has {{ $value }} items pending for 10+ minutes."
+
+      - alert: DatabasePoolExhausted
+        expr: business_db_pool_utilization > 0.9
+        for: 5m
+        labels:
+          severity: critical
+          category: infrastructure
+        annotations:
+          summary: "Database connection pool near exhaustion"
+          description: "DB pool utilization is at {{ $value | humanizePercentage }}."
+
+      - alert: CertificateExpiringSoon
+        expr: infra_cert_expiry_days < 14
+        for: 1h
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "Certificate for {{ $labels.domain }} expires in {{ $value }} days"
+          description: "Renew the certificate before it expires."
+
+      - alert: DiskSpaceHigh
+        expr: infra_disk_usage_percent > 85
+        for: 15m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "Disk usage high on {{ $labels.mount_point }}"
+          description: "Disk usage is at {{ $value }}%."
+
+      - alert: ExternalDependencyDown
+        expr: infra_dependency_up == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: infrastructure
+        annotations:
+          summary: "External dependency {{ $labels.dependency }} is down"
+          description: "{{ $labels.dependency }} has been unreachable for 2+ minutes."

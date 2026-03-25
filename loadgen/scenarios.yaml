@@ -1,0 +1,36 @@
+# Load test scenarios for the SRE observability demo.
+#
+# Use these to demonstrate different observability behaviors
+# during interviews or live demos.
+
+scenarios:
+  normal:
+    description: "Steady-state traffic. Everything healthy."
+    rps: 10
+    duration: "indefinite"
+    what_to_watch:
+      - "SLO gauges should stay green (>99.5%)"
+      - "Error budget should remain near 100%"
+      - "Latency P99 should be under 500ms"
+      - "Golden signals dashboard shows stable rates"
+
+  spike:
+    description: "Traffic spike: 5x increase for 2 minutes."
+    rps: 5
+    duration: "4 minutes (60s warmup + 120s spike + 60s recovery)"
+    what_to_watch:
+      - "Request rate panel shows clear spike"
+      - "Latency may increase during spike"
+      - "Error rate may bump slightly if services saturate"
+      - "Queue depth should increase during spike"
+
+  degradation:
+    description: "Gradual error rate increase over 5 minutes."
+    rps: 10
+    duration: "5 minutes"
+    what_to_watch:
+      - "Payment service error rate climbs visibly"
+      - "SLO burn rate crosses warning (6x) then critical (14.4x) thresholds"
+      - "Error budget gauge drops from green to red"
+      - "Alertmanager fires burn rate alerts"
+      - "Grafana shows clear before/after in SLO dashboard"

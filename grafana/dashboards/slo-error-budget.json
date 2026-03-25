@@ -1,0 +1,208 @@
+{
+  "dashboard": {
+    "title": "SLO Error Budget Dashboard",
+    "uid": "slo-error-budget",
+    "tags": ["slo", "sre"],
+    "timezone": "browser",
+    "refresh": "10s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      {
+        "title": "API Gateway — Availability SLO (99.9%)",
+        "type": "gauge",
+        "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+        "targets": [
+          {
+            "expr": "sli:gateway_availability:ratio_rate5m * 100",
+            "legendFormat": "Availability %"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 95,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 95 },
+                { "color": "orange", "value": 99 },
+                { "color": "yellow", "value": 99.5 },
+                { "color": "green", "value": 99.9 }
+              ]
+            },
+            "unit": "percent"
+          }
+        }
+      },
+      {
+        "title": "Order Service — Availability SLO (99.5%)",
+        "type": "gauge",
+        "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+        "targets": [
+          {
+            "expr": "sli:order_availability:ratio_rate5m * 100",
+            "legendFormat": "Availability %"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 95,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 95 },
+                { "color": "orange", "value": 98 },
+                { "color": "yellow", "value": 99 },
+                { "color": "green", "value": 99.5 }
+              ]
+            },
+            "unit": "percent"
+          }
+        }
+      },
+      {
+        "title": "Payment Service — Availability SLO (99.5%)",
+        "type": "gauge",
+        "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+        "targets": [
+          {
+            "expr": "sli:payment_availability:ratio_rate5m * 100",
+            "legendFormat": "Availability %"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 95,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 95 },
+                { "color": "orange", "value": 98 },
+                { "color": "yellow", "value": 99 },
+                { "color": "green", "value": 99.5 }
+              ]
+            },
+            "unit": "percent"
+          }
+        }
+      },
+      {
+        "title": "Error Budget Remaining — All Services",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+        "targets": [
+          {
+            "expr": "sli:gateway_error_budget_remaining:ratio * 100",
+            "legendFormat": "API Gateway"
+          },
+          {
+            "expr": "sli:order_error_budget_remaining:ratio * 100",
+            "legendFormat": "Order Service"
+          },
+          {
+            "expr": "sli:payment_error_budget_remaining:ratio * 100",
+            "legendFormat": "Payment Service"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": -50,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 0 },
+                { "color": "orange", "value": 25 },
+                { "color": "yellow", "value": 50 },
+                { "color": "green", "value": 75 }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Burn Rate — API Gateway (14.4x = critical, 6x = warning)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+        "targets": [
+          {
+            "expr": "(1 - (sum(rate(gateway_requests_total{status!~\"5..\"}[5m])) / sum(rate(gateway_requests_total[5m])))) / 0.001",
+            "legendFormat": "Burn Rate (5m window)"
+          },
+          {
+            "expr": "(1 - (sum(rate(gateway_requests_total{status!~\"5..\"}[1h])) / sum(rate(gateway_requests_total[1h])))) / 0.001",
+            "legendFormat": "Burn Rate (1h window)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "thresholdsStyle": { "mode": "line" }
+            },
+            "thresholds": {
+              "steps": [
+                { "color": "green", "value": 0 },
+                { "color": "orange", "value": 6 },
+                { "color": "red", "value": 14.4 }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Burn Rate — Payment Service",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+        "targets": [
+          {
+            "expr": "(1 - (sum(rate(payment_requests_total{status!~\"5..\"}[5m])) / sum(rate(payment_requests_total[5m])))) / 0.005",
+            "legendFormat": "Burn Rate (5m window)"
+          },
+          {
+            "expr": "(1 - (sum(rate(payment_requests_total{status!~\"5..\"}[1h])) / sum(rate(payment_requests_total[1h])))) / 0.005",
+            "legendFormat": "Burn Rate (1h window)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "thresholdsStyle": { "mode": "line" }
+            },
+            "thresholds": {
+              "steps": [
+                { "color": "green", "value": 0 },
+                { "color": "orange", "value": 6 },
+                { "color": "red", "value": 14.4 }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Latency SLI — Requests Within Threshold",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+        "targets": [
+          {
+            "expr": "sli:gateway_latency:ratio_rate5m * 100",
+            "legendFormat": "Gateway (<500ms)"
+          },
+          {
+            "expr": "sli:order_latency:ratio_rate5m * 100",
+            "legendFormat": "Order (<250ms)"
+          },
+          {
+            "expr": "sli:payment_latency:ratio_rate5m * 100",
+            "legendFormat": "Payment (<1s)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 80,
+            "max": 100
+          }
+        }
+      }
+    ]
+  }
+}

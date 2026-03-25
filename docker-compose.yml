@@ -1,0 +1,160 @@
+services:
+  # ============================================================
+  # Application Services
+  # ============================================================
+
+  api-gateway:
+    build: ./sample-app/api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - ORDER_SERVICE_URL=http://order-service:8001
+      - PAYMENT_SERVICE_URL=http://payment-service:8002
+    depends_on:
+      - otel-collector
+      - order-service
+      - payment-service
+    logging:
+      driver: "json-file"
+      options:
+        tag: "{{.Name}}"
+
+  order-service:
+    build: ./sample-app/order-service
+    ports:
+      - "8001:8001"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - ORDER_ERROR_RATE=${ORDER_ERROR_RATE:-0.02}
+      - ORDER_LATENCY_BASE_MS=${ORDER_LATENCY_BASE_MS:-50}
+      - ORDER_LATENCY_JITTER_MS=${ORDER_LATENCY_JITTER_MS:-30}
+    depends_on:
+      - otel-collector
+    logging:
+      driver: "json-file"
+      options:
+        tag: "{{.Name}}"
+
+  payment-service:
+    build: ./sample-app/payment-service
+    ports:
+      - "8002:8002"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - PAYMENT_ERROR_RATE=${PAYMENT_ERROR_RATE:-0.05}
+      - PAYMENT_LATENCY_BASE_MS=${PAYMENT_LATENCY_BASE_MS:-100}
+      - PAYMENT_LATENCY_JITTER_MS=${PAYMENT_LATENCY_JITTER_MS:-80}
+      - PAYMENT_SLOW_CHANCE=${PAYMENT_SLOW_CHANCE:-0.03}
+      - PAYMENT_SLOW_MS=${PAYMENT_SLOW_MS:-3000}
+    depends_on:
+      - otel-collector
+    logging:
+      driver: "json-file"
+      options:
+        tag: "{{.Name}}"
+
+  # ============================================================
+  # Custom Exporters
+  # ============================================================
+
+  go-exporter:
+    build: ./exporters/go-exporter
+    ports:
+      - "9100:9100"
+
+  python-exporter:
+    build: ./exporters/python-exporter
+    ports:
+      - "9101:9101"
+
+  # ============================================================
+  # Observability Stack
+  # ============================================================
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/recording-rules.yml:/etc/prometheus/recording-rules.yml
+      - ./prometheus/alerts:/etc/prometheus/alerts
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-remote-write-receiver"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - api-gateway
+      - order-service
+      - payment-service
+      - go-exporter
+      - python-exporter
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - ./alertmanager/templates:/etc/alertmanager/templates
+
+  loki:
+    image: grafana/loki:3.3.2
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/local-config.yaml
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    ports:
+      - "3200:3200"   # HTTP
+      - "4317:4317"   # OTLP gRPC (used by OTel collector)
+      - "4318:4318"   # OTLP HTTP
+    volumes:
+      - ./tempo/tempo-config.yaml:/etc/tempo/config.yaml
+      - tempo-data:/var/tempo
+    command: -config.file=/etc/tempo/config.yaml
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    ports:
+      - "4317"        # OTLP gRPC (internal — services send here)
+      - "4318"        # OTLP HTTP
+      - "8888:8888"   # Collector metrics
+    volumes:
+      - ./otel/collector-config.yaml:/etc/otelcol/config.yaml
+    command: ["--config=/etc/otelcol/config.yaml"]
+    depends_on:
+      - tempo
+      - loki
+      - prometheus
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+volumes:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

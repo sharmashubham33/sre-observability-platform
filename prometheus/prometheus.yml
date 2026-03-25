@@ -1,0 +1,48 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "recording-rules.yml"
+  - "alerts/*.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # --- Application services ---
+  - job_name: "api-gateway"
+    static_configs:
+      - targets: ["api-gateway:8000"]
+    metrics_path: /metrics
+
+  - job_name: "order-service"
+    static_configs:
+      - targets: ["order-service:8001"]
+    metrics_path: /metrics
+
+  - job_name: "payment-service"
+    static_configs:
+      - targets: ["payment-service:8002"]
+    metrics_path: /metrics
+
+  # --- Custom exporters ---
+  - job_name: "go-exporter"
+    static_configs:
+      - targets: ["go-exporter:9100"]
+
+  - job_name: "python-exporter"
+    static_configs:
+      - targets: ["python-exporter:9101"]
+
+  # --- Infrastructure ---
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # --- OpenTelemetry Collector metrics ---
+  - job_name: "otel-collector"
+    static_configs:
+      - targets: ["otel-collector:8888"]

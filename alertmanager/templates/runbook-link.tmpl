@@ -1,0 +1,13 @@
+{{ define "runbook_link" }}
+{{ if .Annotations.runbook_url }}Runbook: {{ .Annotations.runbook_url }}{{ end }}
+{{ end }}
+
+{{ define "slack.default.text" }}
+{{ range .Alerts }}
+*Alert:* {{ .Labels.alertname }}
+*Severity:* {{ .Labels.severity }}
+*Service:* {{ .Labels.service }}
+*Description:* {{ .Annotations.description }}
+{{ template "runbook_link" . }}
+{{ end }}
+{{ end }}

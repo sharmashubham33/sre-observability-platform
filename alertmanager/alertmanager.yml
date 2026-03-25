@@ -1,0 +1,68 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "default"
+  group_by: ["alertname", "service"]
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 4h
+
+  routes:
+    # Critical SLO burns go to the on-call channel
+    - match:
+        severity: critical
+      receiver: "oncall"
+      group_wait: 0s
+      repeat_interval: 1h
+
+    # Warning-level SLO burns go to the team channel
+    - match:
+        severity: warning
+      receiver: "team"
+      repeat_interval: 4h
+
+    # Infrastructure alerts
+    - match:
+        category: infrastructure
+      receiver: "infra-team"
+
+receivers:
+  - name: "default"
+    webhook_configs:
+      - url: "http://localhost:9095/webhook"
+        send_resolved: true
+
+  - name: "oncall"
+    webhook_configs:
+      - url: "http://localhost:9095/webhook/oncall"
+        send_resolved: true
+    # In production, this would be:
+    # pagerduty_configs:
+    #   - service_key: "${PAGERDUTY_SERVICE_KEY}"
+    # slack_configs:
+    #   - api_url: "${SLACK_WEBHOOK_URL}"
+    #     channel: "#oncall-alerts"
+
+  - name: "team"
+    webhook_configs:
+      - url: "http://localhost:9095/webhook/team"
+        send_resolved: true
+    # In production:
+    # slack_configs:
+    #   - api_url: "${SLACK_WEBHOOK_URL}"
+    #     channel: "#sre-alerts"
+
+  - name: "infra-team"
+    webhook_configs:
+      - url: "http://localhost:9095/webhook/infra"
+        send_resolved: true
+
+# Inhibition rules prevent alert storms.
+# If the gateway is down, suppress downstream service alerts.
+inhibit_rules:
+  - source_match:
+      alertname: "GatewayDown"
+    target_match_re:
+      alertname: "(OrderService|PaymentService).*"
+    equal: []

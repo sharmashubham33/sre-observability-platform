@@ -1,0 +1,64 @@
+# SLO Definitions
+#
+# Each service has SLOs for availability and latency.
+# These map directly to business impact:
+# - API Gateway: customer-facing, tightest SLOs
+# - Order Service: core business logic, moderate SLOs
+# - Payment Service: external dependency (payment gateway), more lenient latency SLO
+#
+# SLO target selection rationale:
+# - 99.9% availability = 8.7 hours downtime/year = ~43 min/month
+# - 99.5% availability = 43.8 hours downtime/year = ~3.6 hours/month
+# - These are intentionally different to show that not all services need the same SLO
+
+services:
+  api-gateway:
+    description: "Customer-facing entry point. Tightest SLOs because every customer request flows through here."
+    slos:
+      availability:
+        target: 0.999        # 99.9%
+        sli: "ratio of non-5xx responses to total responses"
+        query: "sli:gateway_availability:ratio_rate5m"
+        error_budget_monthly: "43.2 minutes"
+        window: 30d
+
+      latency:
+        target: 0.99          # 99% of requests under 500ms
+        sli: "ratio of requests completing within 500ms"
+        query: "sli:gateway_latency:ratio_rate5m"
+        threshold_ms: 500
+        window: 30d
+
+  order-service:
+    description: "Handles order lifecycle. Moderate SLOs — brief order creation delays are acceptable."
+    slos:
+      availability:
+        target: 0.995         # 99.5%
+        sli: "ratio of non-5xx responses"
+        query: "sli:order_availability:ratio_rate5m"
+        error_budget_monthly: "3.6 hours"
+        window: 30d
+
+      latency:
+        target: 0.99
+        sli: "ratio of requests completing within 250ms"
+        query: "sli:order_latency:ratio_rate5m"
+        threshold_ms: 250
+        window: 30d
+
+  payment-service:
+    description: "Depends on external payment gateway. More lenient latency SLO due to third-party dependency."
+    slos:
+      availability:
+        target: 0.995         # 99.5%
+        sli: "ratio of non-5xx responses"
+        query: "sli:payment_availability:ratio_rate5m"
+        error_budget_monthly: "3.6 hours"
+        window: 30d
+
+      latency:
+        target: 0.95          # 95% under 1s — intentionally lower due to payment gateway
+        sli: "ratio of requests completing within 1000ms"
+        query: "sli:payment_latency:ratio_rate5m"
+        threshold_ms: 1000
+        window: 30d

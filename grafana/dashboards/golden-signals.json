@@ -1,0 +1,178 @@
+{
+  "dashboard": {
+    "title": "Golden Signals (RED/USE)",
+    "uid": "golden-signals",
+    "tags": ["sre", "golden-signals"],
+    "timezone": "browser",
+    "refresh": "10s",
+    "time": { "from": "now-30m", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "service",
+          "type": "custom",
+          "current": { "text": "api-gateway", "value": "api-gateway" },
+          "options": [
+            { "text": "api-gateway", "value": "api-gateway" },
+            { "text": "order-service", "value": "order-service" },
+            { "text": "payment-service", "value": "payment-service" }
+          ]
+        }
+      ]
+    },
+    "panels": [
+      {
+        "title": "Rate — Requests per Second",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "targets": [
+          {
+            "expr": "sum(rate(gateway_requests_total[1m]))",
+            "legendFormat": "API Gateway"
+          },
+          {
+            "expr": "sum(rate(order_requests_total[1m]))",
+            "legendFormat": "Order Service"
+          },
+          {
+            "expr": "sum(rate(payment_requests_total[1m]))",
+            "legendFormat": "Payment Service"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "reqps" }
+        }
+      },
+      {
+        "title": "Errors — Error Rate %",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "targets": [
+          {
+            "expr": "sum(rate(gateway_requests_total{status=~\"5..\"}[1m])) / sum(rate(gateway_requests_total[1m])) * 100",
+            "legendFormat": "API Gateway"
+          },
+          {
+            "expr": "sum(rate(order_requests_total{status=~\"5..\"}[1m])) / sum(rate(order_requests_total[1m])) * 100",
+            "legendFormat": "Order Service"
+          },
+          {
+            "expr": "sum(rate(payment_requests_total{status=~\"5..\"}[1m])) / sum(rate(payment_requests_total[1m])) * 100",
+            "legendFormat": "Payment Service"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent" }
+        }
+      },
+      {
+        "title": "Duration — P50 / P90 / P99 Latency",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum by (le) (rate(gateway_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Gateway P50"
+          },
+          {
+            "expr": "histogram_quantile(0.90, sum by (le) (rate(gateway_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Gateway P90"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum by (le) (rate(gateway_request_duration_seconds_bucket[1m])))",
+            "legendFormat": "Gateway P99"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "s" }
+        }
+      },
+      {
+        "title": "Saturation — Resource Utilization",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "targets": [
+          {
+            "expr": "business_db_pool_utilization * 100",
+            "legendFormat": "DB Pool %"
+          },
+          {
+            "expr": "order_in_progress",
+            "legendFormat": "Orders In-Progress"
+          },
+          {
+            "expr": "business_queue_depth",
+            "legendFormat": "Queue: {{ queue_name }}"
+          }
+        ]
+      },
+      {
+        "title": "Active Users",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 16 },
+        "targets": [
+          { "expr": "business_active_users", "legendFormat": "" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "steps": [
+                { "color": "blue", "value": 0 },
+                { "color": "green", "value": 100 },
+                { "color": "orange", "value": 300 }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Revenue Processed (Total)",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 6, "y": 16 },
+        "targets": [
+          { "expr": "business_revenue_processed_dollars_total", "legendFormat": "" }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "currencyUSD" }
+        }
+      },
+      {
+        "title": "Cache Hit Rates",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 16 },
+        "targets": [
+          { "expr": "business_cache_hit_rate * 100", "legendFormat": "{{ cache_name }}" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 0 },
+                { "color": "orange", "value": 80 },
+                { "color": "green", "value": 90 }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "External Dependencies",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 16 },
+        "targets": [
+          { "expr": "infra_dependency_up", "legendFormat": "{{ dependency }}" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

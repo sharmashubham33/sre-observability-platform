@@ -1,0 +1,82 @@
+# OpenTelemetry Collector configuration.
+#
+# The collector acts as a central hub:
+# - Receives traces and metrics from all services via OTLP
+# - Processes them (batching, attribute enrichment)
+# - Exports to the appropriate backends
+#
+# This decouples services from backends: if you switch from Tempo to Jaeger,
+# you change the collector config, not every service.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: "0.0.0.0:4317"
+      http:
+        endpoint: "0.0.0.0:4318"
+
+processors:
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+  # Add resource attributes to all telemetry
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: "demo"
+        action: upsert
+      - key: platform
+        value: "kubernetes"
+        action: upsert
+
+  # Memory limiter prevents OOM in the collector itself
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 256
+    spike_limit_mib: 64
+
+exporters:
+  # Send traces to Tempo
+  otlp/tempo:
+    endpoint: "tempo:4317"
+    tls:
+      insecure: true
+
+  # Send metrics to Prometheus (via remote write)
+  prometheusremotewrite:
+    endpoint: "http://prometheus:9090/api/v1/write"
+
+  # Collector's own metrics
+  prometheus:
+    endpoint: "0.0.0.0:8888"
+
+  # Send logs to Loki
+  loki:
+    endpoint: "http://loki:3100/loki/api/v1/push"
+
+  # Debug exporter for troubleshooting
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp/tempo, debug]
+
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [prometheusremotewrite]
+
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [loki]
+
+  telemetry:
+    metrics:
+      address: "0.0.0.0:8888"
